@@ -1,0 +1,42 @@
+version: '3.8'
+
+services:
+  postgres:
+    image: postgres:17
+    container_name: spy_bot_postgres
+    environment:
+      POSTGRES_DB: spy_bot
+      POSTGRES_USER: spy_user
+      POSTGRES_PASSWORD: spy_password
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    # УДАЛИ ЭТУ СТРОКУ: - ./init_db.sql:/docker-entrypoint-initdb.d/init_db.sql
+    networks:
+      - spy_network
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U spy_user -d spy_bot"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+
+  bot:
+    build: .
+    container_name: spy_bot
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      - BOT_TOKEN=${BOT_TOKEN}
+      - DATABASE_URL=postgresql://spy_user:spy_password@postgres:5432/spy_bot
+    networks:
+      - spy_network
+    restart: unless-stopped
+
+volumes:
+  postgres_data:
+
+networks:
+  spy_network:
+    driver: bridge
